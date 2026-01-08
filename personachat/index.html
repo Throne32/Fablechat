@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <script>
+      // 在页面加载前立即应用主题，避免闪烁
+      (function() {
+        const savedTheme = localStorage.getItem('theme') || 'dark';
+        document.documentElement.classList.add(savedTheme);
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💬</text></svg>" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PersonaChat - 虚拟人物对话</title>
+    <script src="https://cdn.tailwindcss.com?plugins=typography"></script>
+    <script>
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            colors: {
+              background: "hsl(var(--background))",
+              foreground: "hsl(var(--foreground))",
+              card: "hsl(var(--card))",
+              "card-foreground": "hsl(var(--card-foreground))",
+              popover: "hsl(var(--popover))",
+              "popover-foreground": "hsl(var(--popover-foreground))",
+              primary: "hsl(var(--primary))",
+              "primary-foreground": "hsl(var(--primary-foreground))",
+              secondary: "hsl(var(--secondary))",
+              "secondary-foreground": "hsl(var(--secondary-foreground))",
+              muted: "hsl(var(--muted))",
+              "muted-foreground": "hsl(var(--muted-foreground))",
+              accent: "hsl(var(--accent))",
+              "accent-foreground": "hsl(var(--accent-foreground))",
+              destructive: "hsl(var(--destructive))",
+              "destructive-foreground": "hsl(var(--destructive-foreground))",
+              border: "hsl(var(--border))",
+              input: "hsl(var(--input))",
+              ring: "hsl(var(--ring))",
+            },
+            borderRadius: {
+              lg: "var(--radius)",
+              md: "calc(var(--radius) - 2px)",
+              sm: "calc(var(--radius) - 4px)",
+            },
+            animation: {
+              "accordion-down": "accordion-down 0.2s ease-out",
+              "accordion-up": "accordion-up 0.2s ease-out",
+              "pulse-slow": "pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite",
+            },
+          },
+        },
+      }
+    </script>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+      
+      :root {
+        --background: 0 0% 100%;
+        --foreground: 224 71.4% 4.1%;
+        --card: 0 0% 100%;
+        --card-foreground: 224 71.4% 4.1%;
+        --popover: 0 0% 100%;
+        --popover-foreground: 224 71.4% 4.1%;
+        --primary: 262.1 83.3% 57.8%;
+        --primary-foreground: 210 20% 98%;
+        --secondary: 220 14.3% 95.9%;
+        --secondary-foreground: 220.9 39.3% 11%;
+        --muted: 220 14.3% 95.9%;
+        --muted-foreground: 220 8.9% 46.1%;
+        --accent: 220 14.3% 95.9%;
+        --accent-foreground: 220.9 39.3% 11%;
+        --destructive: 0 84.2% 60.2%;
+        --destructive-foreground: 210 20% 98%;
+        --border: 220 13% 91%;
+        --input: 220 13% 91%;
+        --ring: 262.1 83.3% 57.8%;
+        --radius: 0.75rem;
+      }
+ 
+      .dark {
+        /* Dark Mode Ultra High Contrast - Maximum Readability */
+        --background: 0 0% 7%; /* Pure dark gray, almost black */
+        --foreground: 0 0% 98%; /* Pure white text for maximum contrast */
+        
+        --card: 0 0% 12%; /* Dark gray card with strong separation */
+        --card-foreground: 0 0% 98%; /* Pure white card text */
+        
+        --popover: 0 0% 12%;
+        --popover-foreground: 0 0% 98%;
+        
+        --primary: 263 70% 65%; /* Bright purple, highly visible */
+        --primary-foreground: 0 0% 100%; /* Pure white */
+        
+        --secondary: 0 0% 20%;
+        --secondary-foreground: 0 0% 98%;
+        
+        --muted: 0 0% 15%; /* Muted background */
+        --muted-foreground: 0 0% 85%; /* Very light gray for excellent readability */
+        
+        --accent: 0 0% 18%; /* Accent areas slightly lighter */
+        --accent-foreground: 0 0% 98%;
+        
+        --destructive: 0 85% 65%; /* Bright red for warnings */
+        --destructive-foreground: 0 0% 100%;
+        
+        --border: 0 0% 25%; /* Clear, visible borders */
+        --input: 0 0% 15%;
+        --ring: 263 70% 65%;
+      }
+
+      body {
+        font-family: 'Inter', sans-serif;
+        @apply bg-background text-foreground antialiased selection:bg-primary/30 selection:text-white transition-colors duration-300;
+      }
+      
+      /* Custom Scrollbar */
+      ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+      ::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      ::-webkit-scrollbar-thumb {
+        @apply bg-muted-foreground/30 rounded-full transition-colors;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        @apply bg-muted-foreground/50;
+      }
+    </style>
+  <script type="importmap">
+{
+  "imports": {
+    "react-dom/": "https://esm.sh/react-dom@^19.2.3/",
+    "framer-motion": "https://esm.sh/framer-motion@^12.24.10",
+    "lucide-react": "https://esm.sh/lucide-react@^0.562.0",
+    "react-markdown": "https://esm.sh/react-markdown@^10.1.0",
+    "react/": "https://esm.sh/react@^19.2.3/",
+    "react": "https://esm.sh/react@^19.2.3",
+    "wouter": "https://esm.sh/wouter@^3.9.0"
+  }
+}
+</script>
+<link rel="stylesheet" href="/index.css">
+</head>
+  <body>
+    <div id="root"></div>
+  <script type="module" src="/index.tsx"></script>
+</body>
+</html>

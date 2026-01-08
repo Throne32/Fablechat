@@ -863,9 +863,8 @@ SELECT * FROM group_chats;
 
 ## 联系方式
 
-- **Issues**: [GitHub Issues](https://github.com/yourusername/CharacterChat/issues)
-- **Email**: your.email@example.com
-- **Twitter**: [@yourhandle](https://twitter.com/yourhandle)
+- **Issues**: [GitHub Issues](https://github.com/tyfuser/CharacterChat/issues)
+- **Email**: yifant584@gmail.com
 
 ---
 
@@ -873,6 +872,6 @@ SELECT * FROM group_chats;
 
 **⭐ 如果这个项目对您有帮助，请给我们一个星标！**
 
-Made with ❤️ by the CharacterChat Team
+Made with ❤️ by tyfuser
 
 </div>

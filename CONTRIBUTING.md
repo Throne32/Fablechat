@@ -6,7 +6,7 @@
 
 ### 报告Bug
 
-如果您发现了Bug，请通过 [GitHub Issues](https://github.com/yourusername/CharacterChat/issues) 报告：
+如果您发现了Bug，请通过 [GitHub Issues](https://github.com/tyfuser/CharacterChat/issues) 报告：
 
 1. **搜索已有Issue** - 确保问题尚未被报告
 2. **创建新Issue** - 提供以下信息：

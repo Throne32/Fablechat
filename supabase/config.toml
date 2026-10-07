@@ -1,0 +1,4 @@
+project_id = "rsmorbozgwxgcpwekujo"
+
+[functions.fablechat]
+verify_jwt = false

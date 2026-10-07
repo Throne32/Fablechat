@@ -1,18 +1,20 @@
+'use client';
+
 import React, { useState, useEffect, useRef } from 'react';
-import { Router, Route, Switch, useLocation } from 'wouter';
 import { motion, AnimatePresence, Variants, HTMLMotionProps } from 'framer-motion';
 import { 
   MessageSquare, Plus, Trash2, Send, Bot, User, 
-  Menu, ChevronLeft, Terminal, Copy, Check, Moon, Sun, ArrowDown, X, Save, Users
+  Menu, Terminal, Copy, Check, Moon, Sun, X, Save, Users, Download
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
-import { api, streamMessage, streamGroupChat, streamAutoChat } from './lib/api';
+import { api, streamMessage, streamGroupChat, streamAutoChat } from './api';
 import { Role, Session, SessionDetail, Message, GroupChat, GroupChatDetail, GroupChatMessage } from './types';
 import { MOCK_ROLES } from './constants';
 import { DebugDrawer } from './components/DebugDrawer';
+import { SiteFooter, SiteHeader } from './components/StitchPages';
+import { useAppLocation } from './navigation';
 
-// --- Animations Config ---
-// 注意：页面切换动画已移除，以提供即时响应
+// Page-level transitions are intentionally omitted for immediate navigation.
 
 const containerStagger: Variants = {
   hidden: { opacity: 0 },
@@ -44,7 +46,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       outline: 'border border-input bg-background hover:bg-accent hover:text-accent-foreground',
       destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90',
     };
-    
+
     const sizes = {
       default: 'h-9 px-4 py-2',
       sm: 'h-8 rounded-md px-3 text-xs',
@@ -84,23 +86,6 @@ const TypingIndicator = () => (
   </div>
 );
 
-// --- Custom Hash Location Hook for wouter ---
-const useHashLocation = () => {
-  const [loc, setLoc] = useState(() => window.location.hash.replace(/^#/, "") || "/");
-
-  useEffect(() => {
-    const handler = () => setLoc(window.location.hash.replace(/^#/, "") || "/");
-    window.addEventListener("hashchange", handler);
-    return () => window.removeEventListener("hashchange", handler);
-  }, []);
-
-  const navigate = (to: string) => {
-    window.location.hash = to;
-  };
-
-  return [loc, navigate] as [string, (to: string) => void];
-};
-
 // --- Page: Home (Role Selection) ---
 
 const HomePage = () => {
@@ -108,7 +93,7 @@ const HomePage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showRoleForm, setShowRoleForm] = useState(false);
-  const [, setLocation] = useLocation();
+  const [, setLocation] = useAppLocation();
 
   useEffect(() => {
     setLoading(true);
@@ -116,7 +101,7 @@ const HomePage = () => {
       .then(setRoles)
       .catch((err) => {
         console.error('Failed to load roles:', err);
-        setError('无法加载角色列表，使用模拟数据');
+        setError('Could not load characters. Preview data is shown instead.');
         setRoles(MOCK_ROLES);
       })
       .finally(() => setLoading(false));
@@ -128,27 +113,26 @@ const HomePage = () => {
       setLocation(`/chat/${session.id}`);
     } catch (error: any) {
       console.error('Failed to create session:', error);
-      const message = error?.message || '创建会话失败，请检查后端服务是否运行';
+      const message = error?.message || 'Could not create the dialogue. Check that the backend service is running.';
       alert(message);
     }
   };
 
   const handleDeleteRole = async (roleId: string | number, roleName: string, e: React.MouseEvent) => {
-    e.stopPropagation(); // 防止触发角色选择
-    
-    const confirmed = window.confirm(`确定要删除角色"${roleName}"吗？\n\n注意：如果该角色有关联的对话，将无法删除。`);
+    e.stopPropagation();
+
+    const confirmed = window.confirm(`Delete “${roleName}”?\n\nCharacters with existing dialogues may not be removable.`);
     if (!confirmed) return;
 
     try {
       await api.deleteRole(roleId);
-      alert(`角色"${roleName}"已删除`);
+      alert(`“${roleName}” was deleted.`);
       
-      // 刷新角色列表
       const updatedRoles = await api.getRoles();
       setRoles(updatedRoles);
     } catch (error: any) {
-      console.error('[HomePage] 删除角色失败:', error);
-      alert(`删除失败: ${error.message || '未知错误'}`);
+      console.error('Failed to delete character:', error);
+      alert(`Delete failed: ${error.message || 'Unknown error'}`);
     }
   };
 
@@ -166,9 +150,9 @@ const HomePage = () => {
             initial={{ y: -20, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ duration: 0.7, ease: "easeOut" }}
-            className="text-4xl sm:text-6xl font-extrabold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-primary via-purple-500 to-cyan-500 drop-shadow-sm"
+            className="text-4xl sm:text-6xl font-extrabold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-primary via-amber-400 to-orange-500 drop-shadow-sm"
           >
-            PersonaChat
+            FableChat
           </motion.h1>
           <motion.p 
             initial={{ y: 10, opacity: 0 }}
@@ -176,7 +160,7 @@ const HomePage = () => {
             transition={{ delay: 0.3 }}
             className="text-muted-foreground text-lg sm:text-xl max-w-2xl mx-auto"
           >
-            选择一位虚拟伙伴，开启一段深度对话之旅
+            Give your story characters a voice. Chat with them, explore their minds, and shape their stories.
           </motion.p>
           {error && (
             <motion.div
@@ -202,7 +186,7 @@ const HomePage = () => {
               className="gap-2"
             >
               <Plus className="w-4 h-4" />
-              创建自定义角色
+              + Create Character
             </Button>
           </div>
 
@@ -225,11 +209,11 @@ const HomePage = () => {
             >
               <div className={`absolute inset-0 bg-gradient-to-br ${role.themeColor || 'from-primary/10 to-transparent'} opacity-0 group-hover:opacity-10 transition-opacity duration-500`} />
               
-              {/* 删除按钮 */}
+              {/* Character actions */}
               <button
                 onClick={(e) => handleDeleteRole(role.id, role.name, e)}
                 className="absolute top-3 right-3 z-10 p-2 rounded-full bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white opacity-0 group-hover:opacity-100 transition-all duration-200"
-                title="删除角色"
+                title="Delete character"
               >
                 <Trash2 className="w-4 h-4" />
               </button>
@@ -246,7 +230,7 @@ const HomePage = () => {
                   {role.intro}
                 </p>
                 <Button className="w-full mt-4 group-hover:bg-primary group-hover:text-white transition-colors duration-300">
-                  开始聊天
+                  Chat Now
                 </Button>
               </div>
             </motion.div>
@@ -256,12 +240,11 @@ const HomePage = () => {
         )}
       </div>
 
-      {/* 角色创建表单 */}
+      {/* Character creation */}
       <RoleFormModal
         isOpen={showRoleForm}
         onClose={() => {
           setShowRoleForm(false);
-          // 刷新角色列表
           api.getRoles().then(setRoles).catch(console.error);
         }}
       />
@@ -269,7 +252,7 @@ const HomePage = () => {
   );
 };
 
-// --- 角色创建表单组件 ---
+// --- Character creation form ---
 const RoleFormModal: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ isOpen, onClose }) => {
   const [formData, setFormData] = useState({
     name: '',
@@ -287,27 +270,26 @@ const RoleFormModal: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ isO
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.name || !formData.intro) {
-      alert('请至少填写角色名称和简介');
+      alert('Enter at least a character name and introduction.');
       return;
     }
 
     setSaving(true);
     try {
-      // 使用选中的emoji创建SVG头像
+      // Generate a lightweight fallback avatar from the selected emoji.
       const avatarUrl = `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Crect fill='%236366F1' width='200' height='200'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' font-size='80' fill='white'%3E${selectedEmoji}%3C/text%3E%3C/svg%3E`;
       
       await api.createRole({
         ...formData,
         avatar_url: formData.avatar_url || avatarUrl,
-        worldview: formData.worldview || '暂无设定',
-        style: formData.style || '自然对话',
-        boundaries: formData.boundaries || '遵守基本道德规范'
+        worldview: formData.worldview || 'Not defined yet',
+        style: formData.style || 'Natural dialogue',
+        boundaries: formData.boundaries || 'Follow the character profile and author direction'
       });
       
-      alert('角色创建成功！');
+      alert('Character created.');
       onClose();
       
-      // 重置表单
       setFormData({
         name: '',
         avatar_url: '',
@@ -317,8 +299,8 @@ const RoleFormModal: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ isO
         boundaries: ''
       });
     } catch (error: any) {
-      console.error('创建角色失败:', error);
-      alert(`创建失败: ${error.message || '未知错误'}`);
+      console.error('Failed to create character:', error);
+      alert(`Creation failed: ${error.message || 'Unknown error'}`);
     } finally {
       setSaving(false);
     }
@@ -342,19 +324,19 @@ const RoleFormModal: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ isO
           onClick={(e) => e.stopPropagation()}
           className="bg-background border border-border rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col"
         >
-          {/* 头部 */}
+          {/* Header */}
           <div className="p-6 border-b border-border flex items-center justify-between">
-            <h2 className="text-2xl font-bold">创建自定义角色</h2>
+            <h2 className="text-2xl font-bold">Create a Character</h2>
             <button onClick={onClose} className="p-2 hover:bg-muted rounded-full transition-colors">
               <X className="w-5 h-5" />
             </button>
           </div>
 
-          {/* 表单内容 */}
+          {/* Form */}
           <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-6">
-            {/* 头像选择 */}
+            {/* Avatar selection */}
             <div>
-              <label className="block text-sm font-medium mb-2">头像图标</label>
+              <label className="block text-sm font-medium mb-2">Avatar Icon</label>
               <div className="grid grid-cols-8 gap-2">
                 {emojis.map((emoji) => (
                   <button
@@ -373,69 +355,69 @@ const RoleFormModal: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ isO
               </div>
             </div>
 
-            {/* 角色名称 */}
+            {/* Character Name */}
             <div>
-              <label className="block text-sm font-medium mb-2">角色名称 *</label>
+              <label className="block text-sm font-medium mb-2">Character Name *</label>
               <input
                 type="text"
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                placeholder="例如：小明、AI助手、编程导师..."
+                placeholder="e.g. Aria the Wanderer, Lord Varek, Elara the Sage..."
                 className="w-full px-4 py-2 rounded-lg border border-input bg-background focus:outline-none focus:ring-2 focus:ring-primary"
                 required
               />
             </div>
 
-            {/* 角色简介 */}
+            {/* Character Bio */}
             <div>
-              <label className="block text-sm font-medium mb-2">角色简介 *</label>
+              <label className="block text-sm font-medium mb-2">Character Bio *</label>
               <textarea
                 value={formData.intro}
                 onChange={(e) => setFormData({ ...formData, intro: e.target.value })}
-                placeholder="简要描述这个角色的特点和定位..."
+                placeholder="Describe who this character is, their role in your story..."
                 className="w-full px-4 py-2 rounded-lg border border-input bg-background focus:outline-none focus:ring-2 focus:ring-primary min-h-[80px]"
                 required
               />
             </div>
 
-            {/* 世界观设定 */}
+            {/* World & Backstory */}
             <div>
-              <label className="block text-sm font-medium mb-2">世界观设定（可选）</label>
+              <label className="block text-sm font-medium mb-2">World & Backstory (optional)</label>
               <textarea
                 value={formData.worldview}
                 onChange={(e) => setFormData({ ...formData, worldview: e.target.value })}
-                placeholder="角色的背景故事、价值观等..."
+                placeholder="Where does this character come from? What world do they inhabit?..."
                 className="w-full px-4 py-2 rounded-lg border border-input bg-background focus:outline-none focus:ring-2 focus:ring-primary min-h-[80px]"
               />
             </div>
 
-            {/* 对话风格 */}
+            {/* Speaking Style */}
             <div>
-              <label className="block text-sm font-medium mb-2">对话风格（可选）</label>
+              <label className="block text-sm font-medium mb-2">Speaking Style (optional)</label>
               <textarea
                 value={formData.style}
                 onChange={(e) => setFormData({ ...formData, style: e.target.value })}
-                placeholder="说话的语气、常用词汇、表达习惯等..."
+                placeholder="How does this character speak? Formal, poetic, blunt, mysterious?..."
                 className="w-full px-4 py-2 rounded-lg border border-input bg-background focus:outline-none focus:ring-2 focus:ring-primary min-h-[80px]"
               />
             </div>
 
-            {/* 角色边界 */}
+            {/* Limits & Boundaries */}
             <div>
-              <label className="block text-sm font-medium mb-2">角色边界（可选）</label>
+              <label className="block text-sm font-medium mb-2">Limits & Boundaries (optional)</label>
               <textarea
                 value={formData.boundaries}
                 onChange={(e) => setFormData({ ...formData, boundaries: e.target.value })}
-                placeholder="角色不会做的事情、限制等..."
+                placeholder="What won't this character do or say?..."
                 className="w-full px-4 py-2 rounded-lg border border-input bg-background focus:outline-none focus:ring-2 focus:ring-primary min-h-[60px]"
               />
             </div>
           </form>
 
-          {/* 底部按钮 */}
+          {/* Footer Buttons */}
           <div className="p-6 border-t border-border flex gap-3 justify-end">
             <Button type="button" variant="ghost" onClick={onClose}>
-              取消
+              Cancel
             </Button>
             <Button
               type="submit"
@@ -446,12 +428,12 @@ const RoleFormModal: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ isO
               {saving ? (
                 <>
                   <div className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full" />
-                  创建中...
+                  Creating...
                 </>
               ) : (
                 <>
                   <Save className="w-4 h-4" />
-                  创建角色
+                  Create Character
                 </>
               )}
             </Button>
@@ -533,12 +515,13 @@ const ChatBubble: React.FC<{ message: Message }> = ({ message }) => {
 
 // --- Page: Chat Interface ---
 
-const ChatPage = ({ params }: { params: { id: string } }) => {
+export const ChatPage = ({ params }: { params: { id: string } }) => {
   const sessionId = params.id;
   const [sessions, setSessions] = useState<Session[]>([]);
   const [currentSession, setCurrentSession] = useState<SessionDetail | null>(null);
   const [input, setInput] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [debugOpen, setDebugOpen] = useState(false);
   const [isCreatingSession, setIsCreatingSession] = useState(false);
@@ -547,34 +530,29 @@ const ChatPage = ({ params }: { params: { id: string } }) => {
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
   const cancelStreamRef = useRef<(() => void) | null>(null);
-  const [, setLocation] = useLocation();
+  const [, setLocation] = useAppLocation();
 
-  // Load Sessions
+  // Load the account's dialogue list.
   useEffect(() => {
-    console.log('📋 加载会话列表...');
     api.getSessions()
       .then((sessions) => {
-        console.log('✅ 会话列表加载成功:', sessions.length, '个会话');
-        console.log('会话详情:', sessions);
         setSessions(sessions);
       })
       .catch((error) => {
-        console.error('❌ 加载会话列表失败:', error);
+        console.error('Failed to load dialogue list:', error);
       });
   }, [sessionId]);
 
-  // Load Current Session
+  // Load the selected dialogue.
   useEffect(() => {
     setSidebarOpen(false);
-    console.log('📥 加载会话详情, sessionId:', sessionId);
     api.getSessionDetail(sessionId)
       .then((session) => {
-        console.log('✅ 会话加载成功:', session);
         setCurrentSession(session);
       })
       .catch((error) => {
-        console.error('❌ 加载会话失败:', error);
-        // Don't set to null, keep previous session
+        console.error('Failed to load dialogue:', error);
+        // Keep the previous dialogue visible if the request fails.
       });
     return () => {
       if (cancelStreamRef.current) cancelStreamRef.current();
@@ -621,6 +599,7 @@ const ChatPage = ({ params }: { params: { id: string } }) => {
       messages: [...updatedMessages, assistantPlaceholder]
     });
     setInput('');
+    setChatError(null);
     setIsStreaming(true);
 
     cancelStreamRef.current = await streamMessage(
@@ -632,7 +611,7 @@ const ChatPage = ({ params }: { params: { id: string } }) => {
           const msgs = [...prev.messages];
           const lastMsg = msgs[msgs.length - 1];
           if (lastMsg.id === assistantMsgId) {
-            lastMsg.content += textChunk;
+            msgs[msgs.length - 1] = { ...lastMsg, content: lastMsg.content + textChunk };
           }
           return { ...prev, messages: msgs };
         });
@@ -643,8 +622,13 @@ const ChatPage = ({ params }: { params: { id: string } }) => {
         cancelStreamRef.current = null;
       },
       (error) => {
-        console.error(error);
         setIsStreaming(false);
+        setChatError(error);
+        setCurrentSession(prev => prev ? {
+          ...prev,
+          messages: prev.messages.filter((message) => message.id !== assistantMsgId),
+        } : null);
+        cancelStreamRef.current = null;
       }
     );
   };
@@ -657,78 +641,82 @@ const ChatPage = ({ params }: { params: { id: string } }) => {
   };
 
   const handleNewSession = async () => {
-    if (isCreatingSession) {
-      console.log('⏳ 正在创建会话中，请稍候...');
-      return;
-    }
-    
-    console.log('🔵 点击新增对话按钮');
-    console.log('当前会话状态:', currentSession);
+    if (isCreatingSession) return;
     
     if (!currentSession) {
-      console.error('❌ currentSession 为空');
-      alert('当前会话未加载，无法创建新会话');
+      alert('The current dialogue has not loaded yet.');
       return;
     }
     
     const roleId = currentSession.roleId || currentSession.role_id;
-    console.log('获取到的 roleId:', roleId);
-    console.log('currentSession.roleId:', currentSession.roleId);
-    console.log('currentSession.role_id:', currentSession.role_id);
     
     if (!roleId) {
-      console.error('❌ roleId 为空');
-      alert('无法获取角色信息，请返回首页重新选择角色');
+      alert('Character information is unavailable. Return to Characters and try again.');
       return;
     }
     
     setIsCreatingSession(true);
     try {
-      console.log('🔄 正在创建新会话，roleId:', roleId);
       const newSess = await api.createSession(roleId);
-      console.log('✅ 新会话创建成功:', newSess);
       
-      // Refresh sessions list first
+      // Refresh before navigating so the new dialogue appears immediately.
       const updatedSessions = await api.getSessions();
       setSessions(updatedSessions);
-      console.log('✅ 会话列表已更新:', updatedSessions.length, '个会话');
       
-      // Then navigate
       setLocation(`/chat/${newSess.id}`);
-      console.log('✅ 已跳转到新会话:', newSess.id);
     } catch (error: any) {
-      console.error('❌ 创建新会话失败:', error);
-      console.error('错误详情:', error.message, error.stack);
-      alert(`创建新会话失败: ${error.message || '未知错误'}`);
+      console.error('Failed to create dialogue:', error);
+      alert(`Could not create a new dialogue: ${error.message || 'Unknown error'}`);
     } finally {
       setIsCreatingSession(false);
     }
   };
 
   const handleClearSession = async () => {
-    if (confirm('确定要清空当前对话记录吗？')) {
+    if (confirm('Clear the current dialogue? This cannot be undone.')) {
       await api.clearSession(sessionId);
       setCurrentSession(prev => prev ? { ...prev, messages: [] } : null);
     }
   };
 
+  const handleExportChat = () => {
+    if (!currentSession || currentSession.messages.length === 0) {
+      alert('There is no dialogue to export.');
+      return;
+    }
+    let content = `# Dialogue: ${currentSession.title || 'Character conversation'}\n\n`;
+    content += `*Exported: ${new Date().toLocaleString()}*\n\n---\n\n`;
+
+    currentSession.messages.forEach(msg => {
+      const name = msg.role === 'user' ? 'Author' : (currentSession.role_name || 'Character');
+      content += `**${name}**:\n${msg.content}\n\n`;
+    });
+
+    const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `chat_export_${sessionId}_${new Date().getTime()}.md`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   const handleDeleteSession = async (sessionIdToDelete: string | number, e: React.MouseEvent) => {
-    e.stopPropagation(); // 防止触发会话切换
+    e.stopPropagation();
     
-    if (!confirm(`确定要删除会话 ${sessionIdToDelete} 吗？\n删除后无法恢复！`)) {
+    if (!confirm(`Delete dialogue ${sessionIdToDelete}? This cannot be undone.`)) {
       return;
     }
     
     try {
-      console.log('🗑️ 删除会话:', sessionIdToDelete);
       await api.deleteSession(sessionIdToDelete);
-      console.log('✅ 会话删除成功');
       
-      // 刷新会话列表
       const updatedSessions = await api.getSessions();
       setSessions(updatedSessions);
       
-      // 如果删除的是当前会话，跳转到首页或第一个会话
+      // Leave a deleted dialogue for the newest remaining one, or home.
       if (String(sessionIdToDelete) === String(sessionId)) {
         if (updatedSessions.length > 0) {
           setLocation(`/chat/${updatedSessions[0].id}`);
@@ -737,13 +725,13 @@ const ChatPage = ({ params }: { params: { id: string } }) => {
         }
       }
     } catch (error: any) {
-      console.error('❌ 删除会话失败:', error);
-      alert(`删除失败: ${error.message || '未知错误'}`);
+      console.error('Failed to delete dialogue:', error);
+      alert(`Delete failed: ${error.message || 'Unknown error'}`);
     }
   };
 
   return (
-    <div className="flex h-screen bg-background overflow-hidden relative"
+    <div className="chat-studio flex h-screen bg-background overflow-hidden relative"
     >
       <DebugDrawer isOpen={debugOpen} onClose={() => setDebugOpen(false)} sessionId={sessionId} />
 
@@ -751,23 +739,22 @@ const ChatPage = ({ params }: { params: { id: string } }) => {
         {sidebarOpen && (
           <motion.div 
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/50 z-40 md:hidden"
+            className="fixed inset-0 bg-black/55 backdrop-blur-sm z-30"
             onClick={() => setSidebarOpen(false)}
           />
         )}
       </AnimatePresence>
 
       <motion.aside 
-        className={`fixed md:relative z-40 w-72 h-full bg-card border-r border-border flex flex-col transition-transform duration-300 ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
+        className={`chronicle-rail fixed z-40 w-72 h-full bg-card border-r border-border flex flex-col transition-transform duration-300 ${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
         style={{ backgroundColor: 'hsl(var(--card))' }}
       >
         <div className="p-4 border-b border-border">
           <div className="flex items-center justify-between mb-3">
-            <Button variant="ghost" onClick={() => setLocation('/')} className="px-2">
-              <ChevronLeft className="w-4 h-4 mr-1" />
-              首页
+            <Button variant="ghost" onClick={() => setLocation('/characters')} className="px-2">
+              Characters
             </Button>
             <Button 
               variant="outline" 
@@ -775,7 +762,7 @@ const ChatPage = ({ params }: { params: { id: string } }) => {
               onClick={handleNewSession} 
               disabled={isCreatingSession || !currentSession}
               className="h-8 w-8"
-              title={!currentSession ? "等待会话加载..." : "新增对话"}
+              title={!currentSession ? 'Waiting for the dialogue to load…' : 'New dialogue'}
             >
               {isCreatingSession ? (
                 <div className="animate-spin h-4 w-4 border-2 border-primary border-t-transparent rounded-full" />
@@ -790,28 +777,24 @@ const ChatPage = ({ params }: { params: { id: string } }) => {
             className="w-full gap-2"
           >
             <Users className="w-4 h-4" />
-            创建群聊
+            Ensemble chats
           </Button>
         </div>
 
         <div className="flex-1 overflow-y-auto py-2">
           {sessions.length === 0 ? (
             <div className="p-4 text-center text-sm text-muted-foreground">
-              <p>暂无会话</p>
-              <p className="text-xs mt-2">点击上方 ➕ 创建新会话</p>
+              <p>No conversations yet</p>
+              <p className="text-xs mt-2">Use the plus button above to create one.</p>
             </div>
           ) : (
             <div className="space-y-1">
-              {sessions.map((sess, index) => {
+              {sessions.map((sess) => {
                 const isActive = String(sess.id) === String(sessionId);
-                console.log(`渲染会话 ${index}:`, sess.id, '当前ID:', sessionId, '是否激活:', isActive);
                 return (
                   <div key={sess.id} className="group relative">
                     <button
-                      onClick={() => {
-                        console.log('🔄 切换会话:', sess.id);
-                        setLocation(`/chat/${sess.id}`);
-                      }}
+                      onClick={() => setLocation(`/chat/${sess.id}`)}
                       className={`w-full text-left px-4 py-3 pr-12 text-sm transition-all duration-200 border-l-2 ${
                         isActive
                         ? 'bg-accent text-accent-foreground border-primary' 
@@ -819,18 +802,18 @@ const ChatPage = ({ params }: { params: { id: string } }) => {
                       }`}
                     >
                       <div className="font-medium truncate text-foreground">
-                        {sess.title || `会话 ${sess.id}`}
+                        {sess.title || `Dialogue ${sess.id}`}
                       </div>
                       <div className="text-xs opacity-60 mt-1">
-                        {sess.updated_at || sess.updatedAt ? 
-                          new Date(sess.updated_at || sess.updatedAt).toLocaleDateString('zh-CN') : 
-                          '刚刚'}
+                        {sess.updated_at || sess.updatedAt ?
+                          new Date((sess.updated_at || sess.updatedAt)!).toLocaleDateString('en-US') :
+                          'Just now'}
                       </div>
                     </button>
                     <button
                       onClick={(e) => handleDeleteSession(sess.id, e)}
                       className="absolute right-2 top-1/2 -translate-y-1/2 p-2 opacity-0 group-hover:opacity-100 hover:bg-destructive/10 rounded-md transition-all"
-                      title="删除会话"
+                      title="Delete dialogue"
                     >
                       <Trash2 className="w-4 h-4 text-muted-foreground hover:text-destructive" />
                     </button>
@@ -846,10 +829,10 @@ const ChatPage = ({ params }: { params: { id: string } }) => {
         </div>
       </motion.aside>
 
-      <main className="flex-1 flex flex-col h-full relative bg-background">
-        <header className="h-16 px-4 md:px-6 border-b border-border flex items-center justify-between bg-background/80 backdrop-blur sticky top-0 z-10">
+      <main className="dialogue-stage flex-1 flex flex-col h-full relative bg-background">
+        <header className="studio-header h-16 px-4 md:px-6 border-b border-border flex items-center justify-between bg-background/80 backdrop-blur sticky top-0 z-10">
           <div className="flex items-center gap-3">
-             <button onClick={() => setSidebarOpen(true)} className="md:hidden p-2 -ml-2 rounded-md hover:bg-muted">
+             <button onClick={() => setSidebarOpen(true)} className="p-2 -ml-2 rounded-md hover:bg-muted" aria-label="Open dialogue history">
                <Menu className="w-5 h-5" />
              </button>
              {currentSession && (
@@ -861,15 +844,15 @@ const ChatPage = ({ params }: { params: { id: string } }) => {
                  <div className="relative group">
                    <div className="w-10 h-10 rounded-full overflow-hidden border border-border shadow-sm">
                       <img 
-                        src={currentSession.role?.avatar || currentSession.role?.avatar_url || "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect fill='%236366F1' width='100' height='100'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' font-size='60' fill='white'%3E👤%3C/text%3E%3C/svg%3E"} 
-                        alt="Avatar" 
-                        className="w-full h-full object-cover" 
+                        src={currentSession.role?.avatar || currentSession.role?.avatar_url || "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect fill='%23131b2e' width='100' height='100'/%3E%3Ctext x='50%25' y='55%25' text-anchor='middle' font-family='serif' font-size='52' fill='%23f59e0b'%3EF%3C/text%3E%3C/svg%3E"}
+                        alt="Avatar"
+                        className="w-full h-full object-cover"
                       />
                    </div>
                    <div className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-background transition-colors duration-500 ${isStreaming ? 'bg-amber-500' : 'bg-green-500'}`} />
                  </div>
                  <div className="hidden sm:block">
-                    <h2 className="font-semibold text-sm">{currentSession.role?.name || '当前对话'}</h2>
+                    <h2 className="font-semibold text-sm">{currentSession.role?.name || 'Current dialogue'}</h2>
                     <p className="text-xs text-muted-foreground flex items-center gap-1">
                       {isStreaming ? (
                         <span className="flex items-center gap-1 text-amber-500">
@@ -885,10 +868,13 @@ const ChatPage = ({ params }: { params: { id: string } }) => {
           </div>
 
           <div className="flex items-center gap-2">
-            <Button variant="ghost" onClick={handleClearSession} title="清空会话" size="icon">
+            <Button variant="ghost" onClick={handleExportChat} title="Export dialogue" size="icon">
+              <Download className="w-4 h-4 text-muted-foreground hover:text-primary" />
+            </Button>
+            <Button variant="ghost" onClick={handleClearSession} title="Clear dialogue" size="icon">
               <Trash2 className="w-4 h-4 text-muted-foreground hover:text-destructive" />
             </Button>
-            <Button variant="ghost" onClick={() => setDebugOpen(true)} title="调试面板" size="icon">
+            <Button variant="ghost" onClick={() => setDebugOpen(true)} title="Diagnostics" size="icon">
               <Terminal className="w-4 h-4 text-muted-foreground" />
             </Button>
           </div>
@@ -897,7 +883,7 @@ const ChatPage = ({ params }: { params: { id: string } }) => {
         <div 
           ref={scrollAreaRef}
           onScroll={handleScroll}
-          className="flex-1 overflow-y-auto p-4 md:p-8 scroll-smooth"
+          className="dialogue-scroll flex-1 overflow-y-auto p-4 md:p-8 scroll-smooth"
         >
           <div className="max-w-3xl mx-auto min-h-full">
             {!currentSession ? (
@@ -905,9 +891,16 @@ const ChatPage = ({ params }: { params: { id: string } }) => {
                  <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" />
                </div>
             ) : currentSession.messages.length === 0 ? (
-               <div className="h-full flex flex-col items-center justify-center text-muted-foreground space-y-4 opacity-50">
-                 <MessageSquare className="w-12 h-12" />
-                 <p>开始新的对话吧...</p>
+               <div className="story-sparks h-full flex flex-col items-center justify-center text-muted-foreground space-y-4">
+                 <MessageSquare className="w-10 h-10" />
+                 <span className="eyebrow">Dialogue prompts</span>
+                 <h3>Open the scene</h3>
+                 <p>Choose a direction or write your own first line.</p>
+                 <div className="story-spark-list">
+                   {['Tell me what you are hiding.', 'Describe where we are right now.', 'What do you want from me?'].map((prompt) => (
+                     <button key={prompt} onClick={() => setInput(prompt)}>{prompt}</button>
+                   ))}
+                 </div>
                </div>
             ) : (
                <>
@@ -939,20 +932,25 @@ const ChatPage = ({ params }: { params: { id: string } }) => {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 10 }}
               onClick={() => scrollToBottom()}
-              className="absolute bottom-24 right-8 p-3 bg-primary text-primary-foreground rounded-full shadow-lg z-20 hover:bg-primary/90 hover:scale-110 transition-transform"
+              className="absolute bottom-24 right-8 px-3 py-2 bg-primary text-primary-foreground rounded-full text-xs font-semibold shadow-lg z-20 hover:bg-primary/90 hover:scale-105 transition-transform"
             >
-              <ArrowDown className="w-5 h-5" />
+              Latest
             </motion.button>
           )}
         </AnimatePresence>
 
-        <div className="p-4 md:p-6 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-t border-border">
+        <div className="studio-composer p-4 md:p-6 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-t border-border">
           <div className="max-w-3xl mx-auto relative group">
+            {chatError && (
+              <div role="alert" className="mb-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+                {chatError}
+              </div>
+            )}
             <textarea
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="输入消息... (Shift + Enter 换行)"
+              placeholder="Speak in character, test a line, or direct the scene…"
               disabled={isStreaming}
               className="w-full min-h-[56px] max-h-[200px] p-4 pr-14 rounded-2xl border border-input bg-card shadow-sm resize-none focus:outline-none focus:ring-2 focus:ring-ring/50 disabled:opacity-60 transition-all duration-300"
               style={{ height: 'auto' }}
@@ -967,60 +965,48 @@ const ChatPage = ({ params }: { params: { id: string } }) => {
             </motion.button>
           </div>
           <p className="text-center text-xs text-muted-foreground mt-3 opacity-60">
-            AI 生成内容可能包含错误，请核对重要信息。
+            Responses follow the character folio. Review important story facts before publishing.
           </p>
         </div>
       </main>
     </div>
   );
 };
-
 // --- Theme Toggle ---
 const ThemeToggle = () => {
-  // 从 localStorage 读取保存的主题，如果没有则默认暗色
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
-    const savedTheme = localStorage.getItem('theme');
-    return (savedTheme === 'light' || savedTheme === 'dark') ? savedTheme : 'dark';
-  });
+  const [theme, setTheme] = useState<'light' | 'dark'>('dark');
 
-  // 初始化时应用主题
   useEffect(() => {
+    const savedTheme = localStorage.getItem('theme');
+    const initialTheme = savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'dark';
     const root = window.document.documentElement;
     root.classList.remove('light', 'dark');
-    root.classList.add(theme);
-    console.log('🎨 应用主题:', theme);
+    root.classList.add(initialTheme);
+    setTheme(initialTheme);
   }, []);
 
-  // 主题改变时应用并保存
   const handleThemeChange = () => {
     const newTheme = theme === 'dark' ? 'light' : 'dark';
-    console.log('🎨 切换主题:', theme, '→', newTheme);
-    
     setTheme(newTheme);
-    
-    // 立即应用到 DOM
     const root = window.document.documentElement;
     root.classList.remove('light', 'dark');
     root.classList.add(newTheme);
-    
-    // 保存到 localStorage
     localStorage.setItem('theme', newTheme);
-    console.log('✅ 主题已保存到 localStorage');
   };
 
   return (
     <div className="flex items-center justify-between p-2 bg-background border border-border rounded-lg shadow-sm">
-      <span className="text-sm font-medium pl-2">外观主题</span>
+      <span className="text-sm font-medium pl-2">Appearance</span>
       <motion.button
         whileTap={{ scale: 0.9 }}
         onClick={handleThemeChange}
         className="p-2 rounded-md hover:bg-muted transition-colors"
-        title={theme === 'dark' ? '切换到亮色模式' : '切换到暗色模式'}
+        title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
       >
         <AnimatePresence mode='wait'>
           {theme === 'dark' ? (
              <motion.div key="moon" initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }}>
-                <Moon className="w-4 h-4 text-purple-400" />
+                <Moon className="w-4 h-4 text-amber-500" />
              </motion.div>
           ) : (
              <motion.div key="sun" initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }}>
@@ -1032,15 +1018,14 @@ const ThemeToggle = () => {
     </div>
   );
 };
-
 // --- App Router Entry ---
 
-// --- 群聊列表页面 ---
-const GroupChatsPage = () => {
+export const GroupChatsPage = () => {
   const [groupChats, setGroupChats] = useState<GroupChat[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [showCreateForm, setShowCreateForm] = useState(false);
-  const [, setLocation] = useLocation();
+  const [loadingGroups, setLoadingGroups] = useState(true);
+  const [, setLocation] = useAppLocation();
 
   useEffect(() => {
     loadGroupChats();
@@ -1053,44 +1038,46 @@ const GroupChatsPage = () => {
     ]).then(([chats, sess]) => {
       setGroupChats(chats);
       setSessions(sess);
-    }).catch(console.error);
+    }).catch(console.error).finally(() => setLoadingGroups(false));
   };
 
   const handleDeleteGroupChat = async (groupChatId: number, title: string, e: React.MouseEvent) => {
     e.stopPropagation();
     
-    if (!confirm(`确定要删除群聊"${title}"吗？\n删除后无法恢复！`)) {
+    if (!confirm(`Delete ensemble “${title}”? This cannot be undone.`)) {
       return;
     }
 
     try {
       await api.deleteGroupChat(groupChatId);
-      alert(`群聊"${title}"已删除`);
+      alert(`Ensemble “${title}” was deleted.`);
       loadGroupChats();
     } catch (error: any) {
-      alert(`删除失败: ${error.message || '未知错误'}`);
+      alert(`Delete failed: ${error.message || 'Unknown error'}`);
     }
   };
 
   return (
-    <div className="min-h-screen bg-background p-8">
+    <div className="nocturne-page min-h-screen bg-background">
+      <SiteHeader active="ensemble" />
+      <main className="ensemble-library p-8">
       <div className="max-w-6xl mx-auto">
         <div className="flex items-center justify-between mb-8">
           <div>
+            <span className="eyebrow">Collaborative scenes</span>
             <h1 className="text-3xl font-bold flex items-center gap-3">
               <Users className="w-8 h-8" />
-              智能体群聊
+              Ensemble dialogues
             </h1>
-            <p className="text-muted-foreground mt-2">让多个AI智能体一起对话</p>
+            <p className="text-muted-foreground mt-2">Put several characters in one scene and watch their voices collide.</p>
           </div>
           <div className="flex gap-3">
             <Button onClick={() => window.history.back()} variant="outline">
-              <ChevronLeft className="w-4 h-4 mr-2" />
-              返回
+              Back
             </Button>
             <Button onClick={() => setShowCreateForm(true)}>
               <Plus className="w-4 h-4 mr-2" />
-              创建群聊
+              Create ensemble
             </Button>
           </div>
         </div>
@@ -1100,12 +1087,22 @@ const GroupChatsPage = () => {
             <div
               key={chat.id}
               onClick={() => setLocation(`/group-chat/${chat.id}`)}
-              className="group relative p-6 bg-card border border-border rounded-xl hover:shadow-lg transition-all cursor-pointer"
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  setLocation(`/group-chat/${chat.id}`);
+                }
+              }}
+              role="button"
+              tabIndex={0}
+              aria-label={`Open ensemble ${chat.title}`}
+              className="ensemble-card group relative p-6 bg-card border border-border rounded-xl hover:shadow-lg transition-all cursor-pointer"
             >
               <button
                 onClick={(e) => handleDeleteGroupChat(chat.id, chat.title, e)}
-                className="absolute top-3 right-3 p-2 opacity-0 group-hover:opacity-100 hover:bg-red-500/10 rounded-md transition-all"
-                title="删除群聊"
+                className="absolute top-3 right-3 p-2 opacity-60 sm:opacity-0 sm:group-hover:opacity-100 hover:bg-red-500/10 rounded-md transition-all"
+                title="Delete ensemble"
+                aria-label={`Delete ensemble ${chat.title}`}
               >
                 <Trash2 className="w-4 h-4 text-muted-foreground hover:text-red-500" />
               </button>
@@ -1115,11 +1112,24 @@ const GroupChatsPage = () => {
               )}
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 <Users className="w-3 h-3" />
-                <span>{new Date(chat.created_at).toLocaleDateString('zh-CN')}</span>
+                <span>{new Date(chat.created_at).toLocaleDateString('en')}</span>
               </div>
             </div>
           ))}
         </div>
+
+        {!loadingGroups && groupChats.length === 0 && (
+          <section className="ensemble-empty" aria-labelledby="empty-ensemble-title">
+            <span className="ensemble-empty__mark"><Users className="w-7 h-7" /></span>
+            <span className="eyebrow">The stage is waiting</span>
+            <h2 id="empty-ensemble-title">Bring two voices into one scene.</h2>
+            <p>Create individual dialogues first, then gather those characters around the same table, secret, or conflict.</p>
+            <div className="ensemble-empty__actions">
+              <Button onClick={() => setLocation('/characters') } variant="outline">View characters</Button>
+              <Button onClick={() => setShowCreateForm(true)}><Plus className="w-4 h-4 mr-2" />Create ensemble</Button>
+            </div>
+          </section>
+        )}
 
         {showCreateForm && (
           <GroupChatCreateModal
@@ -1131,11 +1141,13 @@ const GroupChatsPage = () => {
           />
         )}
       </div>
+      </main>
+      <SiteFooter />
     </div>
   );
 };
 
-// --- 群聊创建表单 ---
+// --- Ensemble creation form ---
 const GroupChatCreateModal: React.FC<{ sessions: Session[]; onClose: () => void }> = ({ sessions, onClose }) => {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -1145,7 +1157,7 @@ const GroupChatCreateModal: React.FC<{ sessions: Session[]; onClose: () => void 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title || selectedSessions.length < 2) {
-      alert('请输入标题并至少选择2个智能体');
+      alert('Enter a title and choose at least two characters.');
       return;
     }
 
@@ -1156,10 +1168,10 @@ const GroupChatCreateModal: React.FC<{ sessions: Session[]; onClose: () => void 
         description,
         session_ids: selectedSessions
       });
-      alert('群聊创建成功！');
+      alert('Ensemble created.');
       onClose();
     } catch (error: any) {
-      alert(`创建失败: ${error.message || '未知错误'}`);
+      alert(`Creation failed: ${error.message || 'Unknown error'}`);
     } finally {
       setCreating(false);
     }
@@ -1187,7 +1199,7 @@ const GroupChatCreateModal: React.FC<{ sessions: Session[]; onClose: () => void 
         className="bg-background border border-border rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col"
       >
         <div className="p-6 border-b border-border flex items-center justify-between">
-          <h2 className="text-2xl font-bold">创建群聊</h2>
+          <h2 className="text-2xl font-bold">Create an ensemble</h2>
           <button onClick={onClose} className="p-2 hover:bg-muted rounded-full">
             <X className="w-5 h-5" />
           </button>
@@ -1195,37 +1207,39 @@ const GroupChatCreateModal: React.FC<{ sessions: Session[]; onClose: () => void 
 
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-6">
           <div>
-            <label className="block text-sm font-medium mb-2">群聊标题 *</label>
+            <label className="block text-sm font-medium mb-2">Scene title *</label>
             <input
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="例如：技术讨论群、创意头脑风暴..."
+              placeholder="The council before dawn…"
               className="w-full px-4 py-2 rounded-lg border border-input bg-background focus:outline-none focus:ring-2 focus:ring-primary"
               required
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium mb-2">群聊描述（可选）</label>
+            <label className="block text-sm font-medium mb-2">Scene direction (optional)</label>
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="简要描述这个群聊的目的..."
+              placeholder="Describe the conflict, place, or question bringing them together…"
               className="w-full px-4 py-2 rounded-lg border border-input bg-background focus:outline-none focus:ring-2 focus:ring-primary min-h-[80px]"
             />
           </div>
 
           <div>
             <label className="block text-sm font-medium mb-3">
-              选择智能体 * (已选 {selectedSessions.length} 个，至少需要2个)
+              Choose characters * ({selectedSessions.length} selected; minimum 2)
             </label>
             <div className="grid grid-cols-2 gap-3 max-h-[300px] overflow-y-auto">
               {sessions.map((session) => (
-                <div
+                <button
+                  type="button"
                   key={session.id}
                   onClick={() => toggleSession(Number(session.id))}
-                  className={`p-4 rounded-lg border-2 cursor-pointer transition-all ${
+                  aria-pressed={selectedSessions.includes(Number(session.id))}
+                  className={`p-4 rounded-lg border-2 cursor-pointer text-left transition-all ${
                     selectedSessions.includes(Number(session.id))
                       ? 'border-primary bg-primary/10'
                       : 'border-border hover:border-primary/50'
@@ -1240,14 +1254,14 @@ const GroupChatCreateModal: React.FC<{ sessions: Session[]; onClose: () => void 
                     <div className="flex-1">
                       <div className="font-medium">{session.role?.name}</div>
                       <div className="text-xs text-muted-foreground">
-                        {session.title || '新对话'}
+                        {session.title || 'New dialogue'}
                       </div>
                     </div>
                     {selectedSessions.includes(Number(session.id)) && (
                       <Check className="w-5 h-5 text-primary" />
                     )}
                   </div>
-                </div>
+                </button>
               ))}
             </div>
           </div>
@@ -1255,7 +1269,7 @@ const GroupChatCreateModal: React.FC<{ sessions: Session[]; onClose: () => void 
 
         <div className="p-6 border-t border-border flex gap-3 justify-end">
           <Button type="button" variant="ghost" onClick={onClose}>
-            取消
+            Cancel
           </Button>
           <Button
             type="submit"
@@ -1263,7 +1277,7 @@ const GroupChatCreateModal: React.FC<{ sessions: Session[]; onClose: () => void 
             disabled={creating || !title || selectedSessions.length < 2}
             className="gap-2"
           >
-            {creating ? '创建中...' : '创建群聊'}
+            {creating ? 'Creating…' : 'Create ensemble'}
           </Button>
         </div>
       </motion.div>
@@ -1271,8 +1285,8 @@ const GroupChatCreateModal: React.FC<{ sessions: Session[]; onClose: () => void 
   );
 };
 
-// --- 群聊对话页面 ---
-const GroupChatPage: React.FC<{ params: { id: string } }> = ({ params }) => {
+// --- Ensemble dialogue page ---
+export const GroupChatPage: React.FC<{ params: { id: string } }> = ({ params }) => {
   const [groupChat, setGroupChat] = useState<GroupChatDetail | null>(null);
   const [messages, setMessages] = useState<GroupChatMessage[]>([]);
   const [inputMessage, setInputMessage] = useState('');
@@ -1285,7 +1299,7 @@ const GroupChatPage: React.FC<{ params: { id: string } }> = ({ params }) => {
   const [availableSessions, setAvailableSessions] = useState<Session[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const streamCloseRef = useRef<(() => void) | null>(null);
-  const [, setLocation] = useLocation();
+  const [, setLocation] = useAppLocation();
 
   const loadGroupChatData = () => {
     api.getGroupChatDetail(params.id)
@@ -1298,18 +1312,18 @@ const GroupChatPage: React.FC<{ params: { id: string } }> = ({ params }) => {
 
   useEffect(() => {
     loadGroupChatData();
-    // 加载所有会话用于添加成员
+    // Load available dialogues for the cast picker.
     api.getSessions().then(setAvailableSessions).catch(console.error);
   }, [params.id]);
 
   const handleRemoveMember = async (sessionId: number, roleName: string) => {
-    if (!confirm(`确定要将 ${roleName} 移出群聊吗？`)) return;
+    if (!confirm(`Remove ${roleName} from this ensemble?`)) return;
 
     try {
       await api.removeGroupChatMember(params.id, sessionId);
       loadGroupChatData();
     } catch (error: any) {
-      alert(`移除失败: ${error.message || '未知错误'}`);
+      alert(`Could not remove the character: ${error.message || 'Unknown error'}`);
     }
   };
 
@@ -1319,7 +1333,7 @@ const GroupChatPage: React.FC<{ params: { id: string } }> = ({ params }) => {
       setShowAddMemberModal(false);
       loadGroupChatData();
     } catch (error: any) {
-      alert(`添加失败: ${error.message || '未知错误'}`);
+      alert(`Could not add the character: ${error.message || 'Unknown error'}`);
     }
   };
 
@@ -1345,7 +1359,7 @@ const GroupChatPage: React.FC<{ params: { id: string } }> = ({ params }) => {
               id: Date.now(),
               group_chat_id: Number(params.id),
               sender: 'user',
-              content: event.content,
+              content: event.content || '',
               created_at: new Date().toISOString()
             }]);
           } else if (event.type === 'agent_start') {
@@ -1380,15 +1394,14 @@ const GroupChatPage: React.FC<{ params: { id: string } }> = ({ params }) => {
           }
         },
         (error) => {
-          console.error('Stream error:', error);
-          alert(`对话失败: ${error}`);
+          alert(`Dialogue failed: ${error}`);
           setIsStreaming(false);
         }
       );
 
       streamCloseRef.current = closeStream;
     } catch (error: any) {
-      alert(`发送失败: ${error.message}`);
+      alert(`Send failed: ${error.message}`);
       setIsStreaming(false);
     }
   };
@@ -1417,14 +1430,14 @@ const GroupChatPage: React.FC<{ params: { id: string } }> = ({ params }) => {
       const closeStream = await streamAutoChat(
         params.id,
         topic,
-        20, // 最多20轮对话
+        20,
         (event) => {
           if (event.type === 'user_message') {
             setMessages(prev => [...prev, {
               id: Date.now(),
               group_chat_id: Number(params.id),
               sender: 'user',
-              content: event.content,
+              content: event.content || '',
               created_at: new Date().toISOString()
             }]);
           } else if (event.type === 'agent_start') {
@@ -1460,8 +1473,7 @@ const GroupChatPage: React.FC<{ params: { id: string } }> = ({ params }) => {
           }
         },
         (error) => {
-          console.error('Auto chat error:', error);
-          alert(`自动对话失败: ${error}`);
+          alert(`Auto dialogue failed: ${error}`);
           setIsStreaming(false);
           setIsAutoChat(false);
         }
@@ -1469,23 +1481,23 @@ const GroupChatPage: React.FC<{ params: { id: string } }> = ({ params }) => {
 
       streamCloseRef.current = closeStream;
     } catch (error: any) {
-      alert(`启动失败: ${error.message}`);
+      alert(`Could not start: ${error.message}`);
       setIsStreaming(false);
       setIsAutoChat(false);
     }
   };
 
   if (!groupChat) {
-    return <div className="flex items-center justify-center h-screen">加载中...</div>;
+    return <div className="nocturne-page flex items-center justify-center h-screen">Loading ensemble…</div>;
   }
 
   return (
-    <div className="h-screen flex flex-col bg-background">
-      {/* 头部 */}
-      <div className="border-b border-border p-4 flex items-center justify-between bg-card">
+    <div className="chat-studio ensemble-studio h-screen flex flex-col bg-background">
+      {/* Header */}
+      <div className="studio-header border-b border-border p-4 flex items-center justify-between bg-card">
         <div className="flex items-center gap-4">
           <Button variant="ghost" onClick={() => window.history.back()}>
-            <ChevronLeft className="w-5 h-5" />
+            Back
           </Button>
           <div>
             <h1 className="text-xl font-bold flex items-center gap-2">
@@ -1506,13 +1518,13 @@ const GroupChatPage: React.FC<{ params: { id: string } }> = ({ params }) => {
               className="gap-2"
             >
               <Users className="w-4 h-4" />
-              成员 ({groupChat.sessions.length})
+              Cast ({groupChat.sessions.length})
             </Button>
             {showMemberMenu && (
               <div className="absolute right-0 top-full mt-2 w-64 bg-card border border-border rounded-lg shadow-lg z-50 max-h-96 overflow-y-auto">
                 <div className="p-2">
                   <div className="flex items-center justify-between p-2 border-b border-border mb-2">
-                    <span className="font-medium text-sm">群成员</span>
+                    <span className="font-medium text-sm">Ensemble cast</span>
                     <Button
                       size="sm"
                       onClick={() => {
@@ -1522,7 +1534,7 @@ const GroupChatPage: React.FC<{ params: { id: string } }> = ({ params }) => {
                       className="h-7"
                     >
                       <Plus className="w-3 h-3 mr-1" />
-                      拉人
+                      Add
                     </Button>
                   </div>
                   {groupChat.sessions.map((s) => (
@@ -1537,7 +1549,7 @@ const GroupChatPage: React.FC<{ params: { id: string } }> = ({ params }) => {
                         onClick={() => handleRemoveMember(s.session_id, s.role_name)}
                         className="opacity-0 group-hover:opacity-100 h-7 text-red-500 hover:text-red-600"
                       >
-                        踢出
+                        Remove
                       </Button>
                     </div>
                   ))}
@@ -1548,10 +1560,10 @@ const GroupChatPage: React.FC<{ params: { id: string } }> = ({ params }) => {
         </div>
       </div>
 
-      {/* 消息区域 */}
-      <div className="flex-1 overflow-y-auto p-6 space-y-4">
+      {/* Messages */}
+      <div className="dialogue-scroll flex-1 overflow-y-auto p-6 space-y-4">
         {messages.map((msg, idx) => {
-          // 系统消息（拉人/踢人通知）
+          // Cast changes and other system messages.
           if (msg.sender === 'system') {
             return (
               <div key={idx} className="flex justify-center">
@@ -1562,7 +1574,7 @@ const GroupChatPage: React.FC<{ params: { id: string } }> = ({ params }) => {
             );
           }
 
-          // 用户和智能体消息
+          // Author and character messages.
           return (
             <div
               key={idx}
@@ -1594,7 +1606,7 @@ const GroupChatPage: React.FC<{ params: { id: string } }> = ({ params }) => {
           );
         })}
 
-        {/* 正在流式输出的消息 */}
+        {/* In-progress streamed messages */}
         {Object.entries(streamingContent).map(([roleId, content]) => {
           const session = groupChat.sessions.find(s => s.role_id === Number(roleId));
           return (
@@ -1604,7 +1616,7 @@ const GroupChatPage: React.FC<{ params: { id: string } }> = ({ params }) => {
                 <div className="text-sm font-medium text-primary mb-1">{session?.role_name}</div>
                 <div className="p-4 rounded-2xl bg-muted">
                   <div className="prose prose-sm dark:prose-invert max-w-none">
-                    <ReactMarkdown>{content}</ReactMarkdown>
+                    <ReactMarkdown>{String(content)}</ReactMarkdown>
                     <span className="inline-block w-2 h-4 bg-primary animate-pulse ml-1" />
                   </div>
                 </div>
@@ -1615,57 +1627,57 @@ const GroupChatPage: React.FC<{ params: { id: string } }> = ({ params }) => {
 
         {currentSpeaker && Object.keys(streamingContent).length === 0 && (
           <div className="text-center text-sm text-muted-foreground">
-            {currentSpeaker} 正在思考...
+            {currentSpeaker} is thinking…
           </div>
         )}
 
         <div ref={messagesEndRef} />
       </div>
 
-      {/* 输入区域 */}
-      <div className="border-t border-border p-4 bg-card">
-        <div className="flex gap-3">
+      {/* Composer */}
+      <div className="studio-composer border-t border-border p-4 bg-card">
+        <div className="flex flex-col gap-3 sm:flex-row">
           <input
             type="text"
             value={inputMessage}
             onChange={(e) => setInputMessage(e.target.value)}
             onKeyPress={(e) => e.key === 'Enter' && !isStreaming && (e.shiftKey ? handleStartAutoChat() : handleSend())}
-            placeholder={isStreaming ? (isAutoChat ? '智能体们正在自动对话...' : '智能体们正在对话中...') : '输入话题，回车发送，Shift+回车启动自动对话'}
+            placeholder={isStreaming ? (isAutoChat ? 'The characters are continuing the scene…' : 'The characters are responding…') : 'Set the scene; Enter sends, Shift+Enter starts an autonomous exchange'}
             disabled={isStreaming}
-            className="flex-1 px-4 py-3 rounded-xl border border-input bg-background focus:outline-none focus:ring-2 focus:ring-primary"
+            className="min-w-0 w-full flex-1 px-4 py-3 rounded-xl border border-input bg-background focus:outline-none focus:ring-2 focus:ring-primary"
           />
           {isStreaming ? (
-            <Button onClick={handleInterrupt} variant="outline" className="gap-2">
+            <Button onClick={handleInterrupt} variant="outline" className="w-full gap-2 sm:w-auto">
               <X className="w-4 h-4" />
-              打断
+              Interrupt
             </Button>
           ) : (
             <>
-              <Button onClick={handleSend} disabled={!inputMessage.trim()} className="gap-2">
+              <Button onClick={handleSend} disabled={!inputMessage.trim()} className="w-full gap-2 sm:w-auto">
                 <Send className="w-4 h-4" />
-                发送
+                Send
               </Button>
               <Button 
                 onClick={handleStartAutoChat} 
                 disabled={!inputMessage.trim()} 
                 variant="outline"
-                className="gap-2"
-                title="让智能体们自动讨论这个话题"
+                className="w-full gap-2 sm:w-auto"
+                title="Let the characters continue this discussion automatically"
               >
                 <Bot className="w-4 h-4" />
-                自动对话
+                Auto dialogue
               </Button>
             </>
           )}
         </div>
         {isAutoChat && isStreaming && (
           <div className="mt-2 text-xs text-muted-foreground text-center">
-            💬 智能体们正在自主讨论中... 点击"打断"可随时停止
+            The characters are continuing the scene. Use Interrupt to stop them at any time.
           </div>
         )}
       </div>
 
-      {/* 添加成员模态框 */}
+      {/* Add-character dialog */}
       {showAddMemberModal && (
         <motion.div
           initial={{ opacity: 0 }}
@@ -1680,7 +1692,7 @@ const GroupChatPage: React.FC<{ params: { id: string } }> = ({ params }) => {
             className="bg-background border border-border rounded-2xl max-w-md w-full max-h-[70vh] overflow-hidden flex flex-col"
           >
             <div className="p-6 border-b border-border flex items-center justify-between">
-              <h2 className="text-xl font-bold">添加成员</h2>
+              <h2 className="text-xl font-bold">Add a character</h2>
               <button onClick={() => setShowAddMemberModal(false)} className="p-2 hover:bg-muted rounded-full">
                 <X className="w-5 h-5" />
               </button>
@@ -1702,14 +1714,14 @@ const GroupChatPage: React.FC<{ params: { id: string } }> = ({ params }) => {
                     <div className="flex-1">
                       <div className="font-medium">{session.role?.name}</div>
                       <div className="text-xs text-muted-foreground">
-                        {session.title || `会话 ${session.id}`}
+                        {session.title || `Dialogue ${session.id}`}
                       </div>
                     </div>
                   </div>
                 ))}
               {availableSessions.filter(s => !groupChat?.sessions.find(gs => gs.session_id === Number(s.id))).length === 0 && (
                 <div className="text-center text-sm text-muted-foreground py-8">
-                  没有可添加的成员
+                  No additional characters are available.
                 </div>
               )}
             </div>
@@ -1720,20 +1732,3 @@ const GroupChatPage: React.FC<{ params: { id: string } }> = ({ params }) => {
   );
 };
 
-const App = () => {
-  const [location] = useHashLocation(); // Use custom hook to trigger re-renders on location change
-
-  return (
-    <Router hook={useHashLocation}>
-      <Switch location={location} key={location}>
-        <Route path="/" component={HomePage} />
-        <Route path="/chat/:id" component={ChatPage} />
-        <Route path="/group-chats" component={GroupChatsPage} />
-        <Route path="/group-chat/:id" component={GroupChatPage} />
-        <Route path="/:rest*" component={() => <div className="p-10 text-center">404 Not Found</div>} />
-      </Switch>
-    </Router>
-  );
-};
-
-export default App;

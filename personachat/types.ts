@@ -1,5 +1,5 @@
 export interface Role {
-  id: number;
+  id: number | string;
   name: string;
   avatar_url?: string;
   intro: string;
@@ -8,31 +8,35 @@ export interface Role {
   boundaries?: string;
   created_at?: string;
   updated_at?: string;
-  // 前端扩展字段
+  user_id?: string | null;
+  // Presentation-only fields.
   avatar?: string;
   tagline?: string;
   themeColor?: string;
 }
 
 export interface Message {
-  id: number | string; // 后端返回number，前端临时id可能是string
+  id: number | string; // Persisted IDs are numeric; optimistic messages use string IDs.
   role: 'user' | 'assistant' | 'system';
   content: string;
   created_at?: string;
-  createdAt?: string; // 兼容字段
+  createdAt?: string; // Legacy client field.
   session_id?: number;
   role_id?: number;
+  user_id?: string;
 }
 
 export interface Session {
-  id: number | string; // 后端返回number，前端可能用string
+  id: number | string; // Persisted IDs are numeric; route values may be strings.
   role_id: number;
-  roleId?: number | string; // 兼容字段
+  roleId?: number | string; // Legacy client field.
   title?: string | null;
   created_at?: string;
   updated_at?: string;
-  updatedAt?: string; // 兼容字段
+  updatedAt?: string; // Legacy client field.
   role?: Role;
+  role_name?: string;
+  user_id?: string;
   messages?: Message[];
 }
 
@@ -46,7 +50,7 @@ export interface DebugState {
   truncated: boolean;
   last_latency_ms?: number | null;
   last_status?: string | null;
-  // 兼容旧字段
+  // Legacy diagnostics fields.
   role?: string;
   contextRounds?: number;
   isTruncated?: boolean;
@@ -64,7 +68,7 @@ export interface StreamChunk {
 
 export type Theme = 'dark' | 'light';
 
-// 群聊相关类型
+// Ensemble chat types.
 export interface GroupChatSessionInfo {
   session_id: number;
   role_id: number;
@@ -83,6 +87,7 @@ export interface GroupChatMessage {
   sender: 'user' | 'assistant' | 'system';
   content: string;
   created_at: string;
+  user_id?: string;
 }
 
 export interface GroupChat {
@@ -91,6 +96,7 @@ export interface GroupChat {
   description?: string;
   created_at: string;
   updated_at?: string;
+  user_id?: string;
 }
 
 export interface GroupChatDetail extends GroupChat {

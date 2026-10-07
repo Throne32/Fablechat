@@ -1,1 +1,0 @@
-# CharacterChat Application

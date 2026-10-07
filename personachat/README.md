@@ -1,20 +1,15 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# FableChat frontend
 
-# Run and deploy your AI Studio app
+Next.js 16 App Router + React 19 + TypeScript frontend for the FableChat Supabase Edge Function.
 
-This contains everything you need to run your app locally.
+```bash
+pnpm install
+copy .env.example .env.local
+pnpm dev
+```
 
-View your app in AI Studio: https://ai.studio/apps/temp/1
+The frontend runs at `http://localhost:3020`.
 
-## Run Locally
+The Gemini key belongs in Supabase Edge Function Secrets, never in this directory's browser environment.
 
-**Prerequisites:**  Node.js
-
-
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+Supabase Auth sessions are persisted by the browser client. All routes except `/`, `/login`, and `/signup` require a signed-in user, and API calls include the user's access token for Edge Function and RLS enforcement.

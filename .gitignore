@@ -63,7 +63,9 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-# Vite
+# Frontend build output
+.next/
+*.tsbuildinfo
 dist/
 dist-ssr/
 *.local

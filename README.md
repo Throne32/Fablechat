@@ -124,37 +124,48 @@ Never commit `personachat/.env.local`, a Gemini key, or a Supabase service-role 
 
 ## UI direction
 
-The first two images are GoArta reference screens used to establish the auth direction. The remaining screens are FableChat implementation views.
+The screenshots below document the main FableChat journey from authentication to character creation, ensemble scenes, and private dialogue.
 
-<details>
-<summary>Authentication reference</summary>
-
-![GoArta sign-in reference](docs/ui-screenshots/goarta-reference-sign-in.png)
-
-![GoArta sign-up reference](docs/ui-screenshots/goarta-reference-sign-up.png)
-
-</details>
-
-<details>
+<details open>
 <summary>FableChat product screens</summary>
+
+**Sign in** — Existing authors enter the studio with email/password or Google OAuth.
 
 ![FableChat sign-in](docs/ui-screenshots/fablechat-sign-in.png)
 
+**Create an account** — New authors create a private workspace for their characters and conversations.
+
 ![FableChat sign-up](docs/ui-screenshots/fablechat-sign-up.png)
+
+**Home** — The studio landing page introduces the character workflow and provides the primary creation entry point.
 
 ![FableChat home](docs/ui-screenshots/fablechat-home.png)
 
+**Cast** — A curated cast view previews example characters and links into their dialogue.
+
 ![FableChat cast](docs/ui-screenshots/fablechat-cast.png)
+
+**Character library** — Authors search, review, edit, chat with, export, or delete characters from their account.
 
 ![FableChat characters](docs/ui-screenshots/fablechat-characters.png)
 
+**Character forge** — The guided creation flow collects a character's identity, voice, backstory, and final folio review.
+
 ![FableChat character forge](docs/ui-screenshots/fablechat-character-forge.png)
+
+**Ensemble library** — Authors create shared scenes and bring multiple characters into one dialogue.
 
 ![FableChat ensembles](docs/ui-screenshots/fablechat-ensembles.png)
 
+**Empty dialogue** — A new conversation presents starter prompts and a focused composer for the first line.
+
 ![FableChat empty chat](docs/ui-screenshots/fablechat-chat-empty.png)
 
+**Dialogue history** — The conversation drawer keeps previous sessions available without leaving the chat.
+
 ![FableChat dialogue history](docs/ui-screenshots/fablechat-dialogue-history.png)
+
+**Active dialogue** — Messages stream into the scene while the author continues guiding the character.
 
 ![FableChat populated chat](docs/ui-screenshots/fablechat-chat-populated.png)
 

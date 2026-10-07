@@ -1,50 +1,108 @@
 # FableChat
 
-FableChat is a private character studio for building characters, testing their voices in one-to-one conversations, and bringing several characters together in ensemble scenes. It is designed around a focused authoring flow: create a character, review its folio, then open a dialogue and keep the resulting story work in the account that created it.
+> A private character studio for creating believable voices, exploring dialogue, and staging ensemble scenes.
 
-## What is implemented
+FableChat gives authors a calm workspace for building characters and discovering how they respond. Create a character folio, refine its voice, open a private conversation, and bring multiple characters together when the scene calls for it.
 
-- Supabase email/password authentication and Google OAuth.
-- Account-scoped characters, dialogues, messages, and ensembles protected by Supabase Row Level Security.
-- Character library with search, starter templates, create/edit/review flow, copy/export actions, and delete controls.
-- Character creation assistant with a four-step folio flow for basic information, cadence and tastes, backstory, and review.
-- One-to-one character chat with prompt suggestions, streamed Gemini responses, conversation history, clear/delete actions, and transcript export.
-- Ensemble workspace for creating a scene, selecting characters, starting a group dialogue, generating an automatic opening exchange, and interrupting generation.
-- Ensemble and conversation deletion from the website, with data remaining isolated per signed-in account.
-- A protected, read-only `/admin` overview in the local codebase for operational counts and Gemini status. Activating it remotely requires applying `supabase/migrations/20261005090000_add_admin_access.sql` and deploying the updated Edge Function.
+## Product flow
 
-## Stack
+```text
+Sign in  →  Create a character  →  Refine the folio  →  Start a dialogue
+                                      ↓
+                              Add characters to an ensemble
+```
 
-- Next.js 16 App Router, React 19, and TypeScript
-- Tailwind CSS, Framer Motion, Lucide React, and React Markdown
-- Supabase PostgreSQL and Supabase Auth
-- Supabase Edge Functions with TypeScript/Deno
-- Google Gemini through its OpenAI-compatible streaming endpoint
+## Features
 
-The former Python/FastAPI, SQLAlchemy, Psycopg, SQLite, and Vite setup is not part of the current runtime. The browser calls the `fablechat` Edge Function, which performs server-side database operations and Gemini requests.
+### Character studio
+
+- Browse starter characters or create a private character.
+- Search characters by name, voice, or world.
+- Build a four-step folio: basic information, cadence and tastes, backstory, and review.
+- Edit, copy, export, chat with, or delete a character.
+
+### Private dialogue
+
+- Chat with a character using streamed Gemini responses.
+- Start from suggested prompts or write a custom first line.
+- Keep a dialogue history per account.
+- Clear, export, or delete conversations.
+- Interrupt an in-progress response without losing account isolation.
+
+### Ensemble scenes
+
+- Select characters for a shared scene.
+- Generate an opening exchange automatically or guide the scene yourself.
+- Interrupt generation when the scene takes an unexpected turn.
+- Delete ensembles from the website.
+
+### Accounts and privacy
+
+- Email/password authentication and Google OAuth through Supabase Auth.
+- Row Level Security keeps private characters, dialogues, messages, and ensembles scoped to their owner.
+- Starter characters are shared read-only templates.
+- A protected read-only `/admin` overview is included in the local codebase. Remote activation requires applying the admin migration and deploying the updated Edge Function.
+
+## Technology
+
+| Layer | Technology |
+| --- | --- |
+| Frontend | Next.js 16 App Router, React 19, TypeScript |
+| UI | Tailwind CSS, Framer Motion, Lucide React, React Markdown |
+| Authentication and database | Supabase Auth, PostgreSQL, Row Level Security |
+| Backend | Supabase Edge Functions with TypeScript/Deno |
+| AI | Google Gemini via the OpenAI-compatible streaming endpoint |
+| Transport | HTTPS and Server-Sent Events |
+
+The current runtime is Next.js + Supabase. The retired Python/FastAPI, SQLAlchemy, Psycopg, SQLite, and Vite files are not used by the application.
 
 ## Architecture
 
 ```text
-Next.js frontend (port 3020)
-    |
-    | HTTPS / Server-Sent Events
-    v
-Supabase Edge Function: fablechat
-    |-- Supabase Auth + PostgreSQL + RLS
-    `-- Google Gemini
+┌──────────────────────────────┐
+│ Next.js / React client       │
+│ Auth, folios, chats, scenes  │
+└──────────────┬───────────────┘
+               │ HTTPS + SSE
+               ▼
+┌──────────────────────────────┐
+│ Supabase Edge Function       │
+│ auth checks + Gemini calls   │
+└──────────────┬───────────────┘
+               │
+       ┌───────┴────────┐
+       ▼                ▼
+  PostgreSQL/RLS     Google Gemini
 ```
 
-## Configuration
+## Run locally
 
-Copy `personachat/.env.example` to `personachat/.env.local` and supply the browser-safe Supabase values:
+Requirements: Node.js, pnpm, and a configured Supabase project.
+
+```bash
+cd personachat
+pnpm install
+pnpm dev
+```
+
+Then open [http://localhost:3020](http://localhost:3020).
+
+## Environment variables
+
+Create `personachat/.env.local` from the example file:
+
+```bash
+cp personachat/.env.example personachat/.env.local
+```
+
+Add the browser-safe Supabase values:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
 ```
 
-Configure Gemini under **Supabase Dashboard > Edge Functions > Secrets**:
+Add Gemini values under **Supabase Dashboard → Edge Functions → Secrets**:
 
 ```env
 GEMINI_API_KEY=your_google_ai_studio_key
@@ -54,39 +112,31 @@ LLM_TIMEOUT=45
 LLM_MAX_RETRIES=3
 ```
 
-Keep Gemini and service-role credentials server-side. Never add `NEXT_PUBLIC_` to a secret because those variables are bundled into the browser.
+Never commit `personachat/.env.local`, a Gemini key, or a Supabase service-role key. Only the public Supabase URL and publishable key belong in the browser environment.
 
-## Authentication and data ownership
+## Supabase structure
 
-Email/password sign-up and sign-in use Supabase Auth. Google sign-in uses the Google provider configured in Supabase. The frontend only needs the public Supabase URL and publishable key; a Supabase secret/service-role key must never be placed in the frontend.
+- `supabase/functions/fablechat/index.ts` — authenticated API and Gemini streaming function.
+- `supabase/migrations/` — ownership, RLS, and admin migrations.
+- `personachat/api.ts` — typed frontend API client.
+- `personachat/components/AuthProvider.tsx` — session and user state.
+- `personachat/components/StitchPages.tsx` — shared product UI and page flows.
 
-Every private record is associated with its author through RLS. Shared starter characters are read-only templates. A user signing into a different account sees that account's characters, conversations, messages, and ensembles only.
+## UI direction
 
-## Gemini streaming
+The first two images are GoArta reference screens used to establish the auth direction. The remaining screens are FableChat implementation views.
 
-The Edge Function streams assistant output over Server-Sent Events. It applies request timeouts, retry/backoff handling for transient Gemini failures, and friendly errors for the UI. The frontend renders incremental responses and keeps the session state updated when a request is interrupted or fails.
-
-## Run locally
-
-```bash
-cd personachat
-pnpm install
-pnpm dev
-```
-
-Open [http://localhost:3020](http://localhost:3020). The frontend uses the configured `fablechat` Edge Function by default.
-
-## Screens and UI direction
-
-The first two images are GoArta reference screens used for the auth visual direction. The remaining images show the FableChat implementation and its main flows.
-
-### Auth reference
+<details>
+<summary>Authentication reference</summary>
 
 ![GoArta sign-in reference](docs/ui-screenshots/goarta-reference-sign-in.png)
 
 ![GoArta sign-up reference](docs/ui-screenshots/goarta-reference-sign-up.png)
 
-### FableChat screens
+</details>
+
+<details>
+<summary>FableChat product screens</summary>
 
 ![FableChat sign-in](docs/ui-screenshots/fablechat-sign-in.png)
 
@@ -108,14 +158,16 @@ The first two images are GoArta reference screens used for the auth visual direc
 
 ![FableChat populated chat](docs/ui-screenshots/fablechat-chat-populated.png)
 
-## Edge Function and migrations
+</details>
 
-The Edge Function source is `supabase/functions/fablechat/index.ts`. Database changes live in `supabase/migrations`. The admin overview migration is intentionally kept as a deployable migration rather than being applied by the frontend.
-
-## Build and checks
+## Quality checks
 
 ```bash
 cd personachat
 pnpm typecheck
 pnpm build
 ```
+
+## Repository
+
+The active repository is [Throne32/Fablechat](https://github.com/Throne32/Fablechat). The application is currently run locally on port `3020`.
